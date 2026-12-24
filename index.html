@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Video Studio Lite</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+
+h1 {
+  color: #38bdf8;
+}
+
+input, select, button {
+  width: 90%;
+  padding: 14px;
+  margin: 10px 0;
+  border-radius: 8px;
+  border: none;
+}
+
+button {
+  background: #38bdf8;
+  color: #101827;
+  font-weight: bold;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎬 AI Video Studio Lite</h1>
+
+<p>Create amazing AI videos for free!</p>
+
+<input
+  type="text"
+  placeholder="Enter your video idea"
+>
+
+<h3>Select Video Style</h3>
+
+<select>
+<option>Realistic Movie</option>
+<option>Anime</option>
+<option>Cartoon</option>
+<option>Documentary</option>
+<option>Animated Story</option>
+</select>
+
+<h3>Video Duration</h3>
+
+<select>
+<option>20 Minutes</option>
+<option>30 Minutes</option>
+</select>
+
+<h3>Voice Language</h3>
+
+<select>
+<option>English</option>
+<option>Hindi</option>
+</select>
+
+<br>
+
+<button onclick="generateVideo()">
+Generate Video
+</button>
+
+<p id="status"></p>
+
+<script>
+function generateVideo() {
+  document.getElementById("status").innerHTML =
+  "Your video generator interface is ready! Video generation will be added next.";
+}
+</script>
+
+</body>
+</html>
