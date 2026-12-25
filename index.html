@@ -1,3 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+
+<title>AI Video Studio Lite</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: white;
+  text-align: center;
+  padding: 15px;
+}
+
+h1 {
+  color: #38bdf8;
+}
+
+.card {
+  background: #1e293b;
+  padding: 20px;
+  border-radius: 15px;
+  margin: 15px auto;
+  max-width: 600px;
+}
+
+input, select, button {
+  width: 100%;
+  padding: 13px;
+  margin: 10px 0;
+  border-radius: 8px;
+  border: none;
+  font-size: 16px;
+}
+
+input, select {
+  background: white;
+  color: black;
+}
+
+button {
+  background: #38bdf8;
+  color: #101827;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #64748b;
+  cursor: not-allowed;
+}
+
+canvas, video {
+  width: 100%;
+  max-width: 500px;
+  border-radius: 10px;
+  background: black;
+}
+
+#download {
+  display: none;
+  background: #22c55e;
+  color: white;
+  padding: 15px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: bold;
+  margin-top: 15px;
+}
+
+#status {
+  color: #7dd3fc;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎬 AI Video Studio Lite</h1>
+
+<p>Create videos from your pictures for free!</p>
+
+<div class="card">
+
+<h2>📸 Upload Pictures</h2>
+    
+<input
+  type="file"
+  id="images"
+  accept="image/*"
+  multiple
+>
+
+<h3>⏱️ Seconds Per Picture</h3>
+
+<select id="duration">
+  <option value="3">3 Seconds</option>
+  <option value="5">5 Seconds</option>
+  <option value="10">10 Seconds</option>
+</select>
+
+<h3>🎞️ Video Quality</h3>
+
+<select id="quality">
+  <option value="480">480p</option>
+  <option value="720">720p</option>
+</select>
+
+<button id="generate" onclick="generateVideo()">
+🎬 Generate Video
+</button>
+
+<p id="status" role="status" aria-live="polite">
+Upload pictures to begin.
+</p>
+
+</div>
+
+<div class="card">
+
+<h2>🎥 Video Preview</h2>
+
+<canvas id="canvas"
+width="854"
+height="480"></canvas>
+
+<video
+  id="preview"
+  controls
+  playsinline
+  style="display:none">
+</video>
+
+<br>
+
+<a id="download">
+📥 Download Video
+</a>
+
+</div>
+
+<script>
+const imageInput = document.getElementById("images");
+const durationInput = document.getElementById("duration");
+const qualityInput = document.getElementById("quality");
+const generateButton = document.getElementById("generate");
+const statusText = document.getElementById("status");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const preview = document.getElementById("preview");
+const download = document.getElementById("download");
+
+let videoURL = null;
+
+function setStatus(message) {
+  statusText.textContent = message;
+}
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not open " + file.name));
+    };
+
+    image.src = url;
+  });
+}
+
+function drawImage(image) {
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const scale = Math.min(
+    canvas.width / image.width,
+    canvas.height / image.height
+  );
+
+  const width = image.width * scale;
+  const height = image.height * scale;
+
+  ctx.drawImage(
+    image,
+    (canvas.width - width) / 2,
+    (canvas.height - height) / 2,
+    width,
+    height
+  );
+}
+
+async function generateVideo() {
+  const files = Array.from(imageInput.files);
+
+  if (files.length === 0) {
+    setStatus("Please upload at least one picture.");
+    return;
+  }
+
+  if (!window.MediaRecorder ||
+      !canvas.captureStream) {
+    setStatus(
+      "Video recording is not supported in this browser. Try Chrome on Android."
+    );
+    return;
+  }
+
+  const mimeTypes = [
+    "video/webm;codecs=vp8",
+    "video/webm"
+  ];
+
+  const mimeType = mimeTypes.find(
+    type => MediaRecorder.isTypeSupported(type)
+  );
+
+  if (!mimeType) {
+    setStatus(
+      "WebM recording is not supported on this device."
+    );
+    return;
+  }
+  
+  const seconds = Number(durationInput.value);
+  const quality = Number(qualityInput.value);
+
+  canvas.width = quality === 720 ? 1280 : 854;
+  canvas.height = quality;
+
+  generateButton.disabled = true;
+  download.style.display = "none";
+  preview.style.display = "none";
+
+  if (videoURL) {
+    URL.revokeObjectURL(videoURL);
+    videoURL = null;
+  }
+
+  let stream = null;
+  let recorder = null;
+
+  try {
     const images = [];
 
     setStatus("Loading your pictures...");
