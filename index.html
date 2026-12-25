@@ -1,86 +1,93 @@
-<!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Video Studio Lite</title>
+    const images = [];
 
-<style>
-body {
-  font-family: Arial, sans-serif;
-  background: #101827;
-  color: white;
-  text-align: center;
-  padding: 20px;
-}
+    setStatus("Loading your pictures...");
 
-h1 {
-  color: #38bdf8;
-}
+    for (const file of files) {
+      images.push(await loadImage(file));
+    }
 
-input, select, button {
-  width: 90%;
-  padding: 14px;
-  margin: 10px 0;
-  border-radius: 8px;
-  border: none;
-}
+    drawImage(images[0]);
 
-button {
-  background: #38bdf8;
-  color: #101827;
-  font-weight: bold;
-  cursor: pointer;
-}
-</style>
-</head>
+    stream = canvas.captureStream(24);
 
-<body>
+    const chunks = [];
 
-<h1>🎬 AI Video Studio Lite</h1>
+    recorder = new MediaRecorder(stream, {
+      mimeType: mimeType,
+      videoBitsPerSecond: 1500000
+    });
 
-<p>Create amazing AI videos for free!</p>
+    const finished = new Promise((resolve, reject) => {
+      recorder.ondataavailable = event => {
+        if (event.data.size > 0) {
+          chunks.push(event.data);
+        }
+      };
 
-<input
-  type="text"
-  placeholder="Enter your video idea"
->
+      recorder.onerror = () => {
+        reject(new Error("Video recording failed."));
+      };
 
-<h3>Select Video Style</h3>
+      recorder.onstop = resolve;
+    });
 
-<select>
-<option>Realistic Movie</option>
-<option>Anime</option>
-<option>Cartoon</option>
-<option>Documentary</option>
-<option>Animated Story</option>
-</select>
+    recorder.start(1000);
 
-<h3>Video Duration</h3>
+    for (let i = 0; i < images.length; i++) {
+      drawImage(images[i]);
 
-<select>
-<option>20 Minutes</option>
-<option>30 Minutes</option>
-</select>
+      setStatus(
+        "Recording picture " +
+        (i + 1) +
+        " of " +
+        images.length +
+        ". Keep this page open."
+      );
 
-<h3>Voice Language</h3>
+      await new Promise(resolve =>
+        setTimeout(resolve, seconds * 1000)
+      );
+    }
 
-<select>
-<option>English</option>
-<option>Hindi</option>
-</select>
+    recorder.stop();
 
-<br>
+    await finished;
 
-<button onclick="generateVideo()">
-Generate Video
-</button>
+    const blob = new Blob(chunks, {
+      type: mimeType
+    });
 
-<p id="status"></p>
+    if (blob.size === 0) {
+      throw new Error("The video file is empty.");
+    }
 
-<script>
-function generateVideo() {
-  document.getElementById("status").innerHTML =
-  "Your video generator interface is ready! Video generation will be added next.";
+    videoURL = URL.createObjectURL(blob);
+
+    preview.src = videoURL;
+    preview.style.display = "block";
+
+    download.href = videoURL;
+    download.download = "AI-Video-Studio.webm";
+    download.style.display = "inline-block";
+
+    setStatus(
+      "✅ Video created! Tap Download Video."
+    );
+
+  } catch (error) {
+    setStatus("Error: " + error.message);
+
+  } finally {
+    if (recorder && recorder.state === "recording") {
+      recorder.stop();
+    }
+
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+    }
+
+    generateButton.disabled = false;
+  }
 }
 </script>
 
