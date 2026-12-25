@@ -13,11 +13,12 @@ content="width=device-width, initial-scale=1">
 }
 
 body {
+  margin: 0;
+  padding: 15px;
   font-family: Arial, sans-serif;
   background: #101827;
   color: white;
   text-align: center;
-  padding: 15px;
 }
 
 h1 {
@@ -29,21 +30,26 @@ h1 {
   padding: 20px;
   border-radius: 15px;
   margin: 15px auto;
-  max-width: 600px;
+  max-width: 650px;
 }
 
-input, select, button {
+input, select, textarea, button {
   width: 100%;
-  padding: 13px;
+  padding: 12px;
   margin: 10px 0;
   border-radius: 8px;
   border: none;
   font-size: 16px;
 }
 
-input, select {
+input, select, textarea {
   background: white;
   color: black;
+}
+
+textarea {
+  min-height: 100px;
+  resize: vertical;
 }
 
 button {
@@ -57,9 +63,14 @@ button:disabled {
   background: #64748b;
 }
 
+label {
+  display: block;
+  margin-top: 15px;
+}
+
 canvas, video {
   width: 100%;
-  max-width: 500px;
+  max-width: 600px;
   border-radius: 10px;
   background: black;
 }
@@ -72,17 +83,11 @@ canvas, video {
   border-radius: 8px;
   text-decoration: none;
   font-weight: bold;
-  margin-top: 15px;
 }
 
 #status {
   color: #7dd3fc;
   overflow-wrap: anywhere;
-}
-
-label {
-  display: block;
-  margin-top: 12px;
 }
 </style>
 </head>
@@ -90,7 +95,7 @@ label {
 <body>
 
 <h1>🎬 AI Video Studio Lite</h1>
-<p>Create videos with pictures, music and voice!</p>
+<p>Create animated videos with subtitles and sound!</p>
 
 <div class="card">
 
@@ -102,9 +107,7 @@ accept="image/*" multiple>
 <input type="file" id="music"
 accept="audio/*">
 
-<label for="musicVolume">
-Music Volume
-</label>
+<label for="musicVolume">Music Volume</label>
 <input type="range" id="musicVolume"
 min="0" max="1" step="0.1" value="0.3">
 
@@ -112,11 +115,37 @@ min="0" max="1" step="0.1" value="0.3">
 <input type="file" id="voice"
 accept="audio/*">
 
-<label for="voiceVolume">
-Voice Volume
-</label>
+<label for="voiceVolume">Voice Volume</label>
 <input type="range" id="voiceVolume"
 min="0" max="1" step="0.1" value="1">
+
+<h2>📝 Subtitles</h2>
+
+<p>Enter one subtitle for each picture.</p>
+
+<textarea id="subtitles"
+placeholder="First subtitle
+Second subtitle
+Third subtitle"></textarea>
+
+<label for="subtitleSize">Subtitle Size</label>
+<select id="subtitleSize">
+<option value="24">Small</option>
+<option value="34" selected>Medium</option>
+<option value="44">Large</option>
+</select>
+
+<label for="subtitleColor">Subtitle Colour</label>
+<input type="color" id="subtitleColor"
+value="#ffffff">
+
+<h2>🎨 Picture Animation</h2>
+
+<select id="animation">
+<option value="zoom">Slow Zoom In</option>
+<option value="pan">Slow Movement</option>
+<option value="none">No Animation</option>
+</select>
 
 <h3>⏱️ Seconds Per Picture</h3>
 <select id="duration">
@@ -152,7 +181,7 @@ width="854" height="480"></canvas>
 controls playsinline
 style="display:none"></video>
 
-<br>
+<br><br>
 
 <a id="download">
 📥 Download Video
@@ -173,6 +202,12 @@ function status(message) {
   $("status").textContent = message;
 }
 
+function wait(ms) {
+  return new Promise(resolve =>
+    setTimeout(resolve, ms)
+  );
+}
+
 function loadImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -185,44 +220,99 @@ function loadImage(file) {
 
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Could not load image"));
+      reject(new Error("Image could not load"));
     };
 
     image.src = url;
   });
 }
 
-function drawImage(image) {
+function drawScene(image, subtitle, progress) {
+  const width = canvas.width;
+  const height = canvas.height;
+
   ctx.fillStyle = "black";
-  ctx.fillRect(
-    0, 0,
-    canvas.width,
-    canvas.height
+  ctx.fillRect(0, 0, width, height);
+
+  const animation = $("animation").value;
+
+  let scale = Math.max(
+    width / image.width,
+    height / image.height
   );
 
-  const scale = Math.min(
-    canvas.width / image.width,
-    canvas.height / image.height
-  );
+  if (animation === "zoom") {
+    scale *= 1 + progress * 0.12;
+  }
 
   const w = image.width * scale;
   const h = image.height * scale;
 
-  ctx.drawImage(
-    image,
-    (canvas.width - w) / 2,
-    (canvas.height - h) / 2,
-    w, h
-  );
+  let x = (width - w) / 2;
+  let y = (height - h) / 2;
+
+  if (animation === "pan") {
+    const movement = Math.max(0, w - width);
+    x = -movement * progress;
+  }
+
+  ctx.drawImage(image, x, y, w, h);
+
+  if (subtitle) {
+    const fontSize = Number($("subtitleSize").value);
+    const color = $("subtitleColor").value;
+
+    ctx.font = "bold " + fontSize + "px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    const lines = [];
+    const words = subtitle.split(/\s+/);
+    let line = "";
+
+    for (const word of words) {
+      const test = line ? line + " " + word : word;
+
+      if (
+        ctx.measureText(test).width >
+        width * 0.85 && line
+      ) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+
+    if (line) lines.push(line);
+
+    const lineHeight = fontSize * 1.35;
+    const totalHeight = lines.length * lineHeight;
+
+    const startY =
+      height - totalHeight - 30;
+
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(
+      0,
+      startY - 15,
+      width,
+      totalHeight + 30
+    );
+
+    ctx.fillStyle = color;
+
+    lines.forEach((text, index) => {
+      ctx.fillText(
+        text,
+        width / 2,
+        startY + index * lineHeight + lineHeight / 2
+      );
+    });
+  }
 }
 
-function wait(ms) {
-  return new Promise(resolve =>
-    setTimeout(resolve, ms)
-  );
-}
-  
-  async function generateVideo() {
+async function generateVideo() {
   const files = Array.from($("images").files);
 
   if (!files.length) {
@@ -232,7 +322,7 @@ function wait(ms) {
 
   if (!window.MediaRecorder ||
       !canvas.captureStream) {
-    status("Video recording unsupported. Try Chrome.");
+    status("Recording unsupported in this browser.");
     return;
   }
 
@@ -243,7 +333,7 @@ function wait(ms) {
   ].find(type => MediaRecorder.isTypeSupported(type));
 
   if (!mimeType) {
-    status("WebM recording is unavailable.");
+    status("WebM recording unavailable.");
     return;
   }
 
@@ -259,6 +349,7 @@ function wait(ms) {
   let stream;
   let recorder;
   let audioContext;
+
   const audioElements = [];
   const audioURLs = [];
 
@@ -272,10 +363,14 @@ function wait(ms) {
     }
 
     const quality = Number($("quality").value);
+
     canvas.width = quality === 720 ? 1280 : 854;
     canvas.height = quality;
 
-    drawImage(images[0]);
+    const subtitles =
+      $("subtitles").value.split("\n");
+
+    drawScene(images[0], subtitles[0] || "", 0);
 
     stream = canvas.captureStream(24);
 
@@ -364,16 +459,30 @@ function wait(ms) {
     const seconds = Number($("duration").value);
 
     for (let i = 0; i < images.length; i++) {
-      drawImage(images[i]);
+      const start = performance.now();
+      const durationMs = seconds * 1000;
 
-      status(
-        "Recording picture " +
-        (i + 1) +
-        " of " +
-        images.length
-      );
+      while (performance.now() - start < durationMs) {
+        const progress = Math.min(
+          1,
+          (performance.now() - start) / durationMs
+        );
 
-      await wait(seconds * 1000);
+        drawScene(
+          images[i],
+          subtitles[i] || "",
+          progress
+        );
+
+        status(
+          "Recording picture " +
+          (i + 1) +
+          " of " +
+          images.length
+        );
+
+        await wait(40);
+      }
     }
 
     recorder.stop();
@@ -398,13 +507,13 @@ function wait(ms) {
 
     $("download").style.display =
       "inline-block";
-    
-    status("✅ Video created with audio!");
 
-    } catch (error) {
+    status("✅ Animated video created!");
+
+  } catch (error) {
     status("Error: " + error.message);
 
-    } finally {
+  } finally {
     audioElements.forEach(audio => {
       audio.pause();
       audio.src = "";
@@ -429,8 +538,8 @@ function wait(ms) {
     }
 
     button.disabled = false;
-    }
-    }
+  }
+}
 
 button.addEventListener("click", generateVideo);
 </script>
